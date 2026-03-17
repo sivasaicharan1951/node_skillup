@@ -1,0 +1,231 @@
+Day‑1 focus: strong mental models, correct architecture, and clean separation of concerns — not feature building.
+
+1. What We Are Building (Day‑1 Scope)
+A typed HTTP API server with:
+
+Node.js (v22+) as the runtime
+Express as the HTTP request pipeline
+TypeScript as the source of truth (compile‑time safety)
+Swagger (OpenAPI) as the API contract & interactive UI
+End result:
+
+predictable runtime behavior
+documented & testable APIs
+foundations suitable for production‑grade systems
+
+
+2. Core Mental Models
+2.1 Runtime Flow (Request Lifecycle)
+Client
+  ↓
+Express Middleware Pipeline
+  ↓
+Route Handler
+  ↓
+Response
+
+
+Key points:
+
+Express executes middleware top‑to‑bottom in registration order
+Each middleware can:enrich the request/response
+terminate the request
+pass control using next()
+
+
+2.2 Build Flow (TypeScript → JavaScript)
+src/*.ts (TypeScript source)
+   ↓ tsc
+ dist/*.js (compiled JavaScript)
+   ↓ node
+ HTTP Server
+
+
+Key points:
+
+src/ = developer‑written source
+dist/ = runtime‑executed code
+TypeScript runs only at build time, never at runtime
+
+
+2.3 Contract Flow (Swagger / OpenAPI)
+JSDoc / OpenAPI annotations
+   ↓ swagger-jsdoc
+swaggerSpec (OpenAPI JSON)
+   ↓ swagger-ui-express
+/api-docs (interactive UI)
+
+
+Key points:
+
+Swagger UI does not inspect Express routes
+It only renders what exists in the OpenAPI specification object
+
+
+3. Express as a Middleware Pipeline
+3.1 What Is Middleware?
+A middleware is simply a function:
+(req, res, next) => { ... }
+
+
+Responsibilities:
+
+runs during request lifecycle
+can read/modify req and res
+must call next() unless it ends the response
+
+
+3.2 Middleware Order Matters
+Example pipeline:
+[CORS]
+[JSON Body Parser]
+[Custom Middleware]
+[Route Handler]
+
+
+Rules:
+
+Middleware runs in registration order
+Middleware registered after routes will not affect those routes
+
+
+3.3 Global vs Route‑Level Middleware
+Global middleware (applies to all requests):
+app.use(express.json());
+
+
+Route‑level middleware (applies only to selected routes):
+app.post('/secure', authMiddleware, handler);
+
+
+
+
+4. When NOT to Use Middleware (Critical Design Rule)
+4.1 Middleware Is Not for Everything
+Do not use middleware for:
+
+pure computations
+business/domain logic
+database operations
+reusable transformations
+These belong to utilities or services, not the request pipeline.
+
+
+4.2 Decision Matrix
+
+Question	YES → Middleware	NO → Utility / Service
+Needs req/res/next?	✅	❌
+Cross‑cutting concern?	✅	❌
+Pure function?	❌	✅
+Business logic?	❌	✅
+
+
+
+4.3 Correct Responsibility Split
+Middleware (pipeline responsibility):
+req.user = decodedToken;
+
+
+Utility (pure logic):
+export const validateTenantId = (id: string) => /regex/.test(id);
+
+
+Middleware may use utilities, but utilities must not depend on Express.
+
+
+5. TypeScript – How to Think About tsconfig.json
+5.1 What tsconfig Controls
+tsconfig.json defines:
+
+compilation rules
+strictness level
+source & output boundaries
+It does not change runtime behavior directly.
+
+
+5.2 Key Options Used
+{
+  "rootDir": "./src",
+  "outDir": "./dist",
+  "strict": true,
+  "esModuleInterop": true
+}
+
+
+Meaning:
+
+clear source vs runtime separation
+early error detection
+fewer runtime surprises
+
+
+6. Swagger / OpenAPI (Contract‑First Thinking)
+6.1 What swaggerSpec Is
+swaggerSpec is a pure OpenAPI JSON contract describing:
+
+endpoints
+request/response shapes
+authentication models
+Swagger UI is only a renderer.
+
+
+6.2 What swaggerSpec Controls
+The OpenAPI object defines:
+
+API metadata (title, version)
+servers (environments)
+tags (grouping)
+security schemes (JWT, headers)
+schemas (data models)
+Swagger UI reflects only what exists here.
+
+
+6.3 Example Structure
+{
+  openapi: '3.0.0',
+  info: { title, version },
+  servers: [...],
+  tags: [...],
+  components: {
+    schemas,
+    securitySchemes
+  }
+}
+
+
+
+
+7. Relationship Between Core Layers
+
+Layer	Responsibility
+Express	Runtime request handling
+TypeScript	Compile‑time correctness
+Swagger	API contract & communication
+
+All three must stay aligned.
+
+
+8. Common Day‑1 Failure Modes
+
+Middleware registered after routes
+Missing next() in middleware
+Swagger paths not appearing (wrong apis config)
+Mixing business logic into middleware
+Treating Swagger as comments instead of a contract
+
+
+9. Interview‑Grade Summary
+
+
+“On Day‑1 I focused on backend foundations. I built a Node.js + Express server using TypeScript for compile‑time safety and Swagger for contract‑first API documentation. I treated Express as a middleware pipeline, used middleware only for request‑lifecycle concerns, and kept business logic outside the pipeline. This ensures predictable runtime behavior, clear API contracts, and scalable architecture.”
+
+
+
+
+10. What Day‑1 Prepared Us For
+With these foundations, we are now ready for:
+
+structured routes & controllers
+centralized error handling
+validation layers
+authentication & multi‑tenancy
